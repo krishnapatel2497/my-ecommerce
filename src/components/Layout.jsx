@@ -334,7 +334,7 @@ const Layout = () => {
             >
               <MenuItem
                 onClick={() => {
-                  navigate("/profile");
+                  navigate("/settings");
                   setAnchorEl(null);
                 }}
                 sx={{
@@ -443,7 +443,7 @@ const Layout = () => {
                 borderBottom: "1px solid #E8E6E0",
               }}
             >
-              <Stack direction="row" spacing={1} alignItems="center">
+              <Stack direction="row" spacing={1} sx={{ alignItems: "center" }}>
                 <Box
                   sx={{
                     width: 32,
