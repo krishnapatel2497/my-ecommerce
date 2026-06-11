@@ -19,8 +19,9 @@ import CheckCircleOutlineRoundedIcon from "@mui/icons-material/CheckCircleOutlin
 import ArrowForwardRoundedIcon from "@mui/icons-material/ArrowForwardRounded";
 import ShoppingCartRoundedIcon from "@mui/icons-material/ShoppingCartRounded";
 
-import { useCart } from "../context/CartContext";
 import { useProducts } from "../hooks/useProducts";
+import { useDispatch, useSelector } from "react-redux";
+import { addToCart } from "../features/cart/cartSlice";
 
 const FALLBACK_IMAGE =
   "https://images.unsplash.com/photo-1523275335684-37898b6baf30?w=400&q=80";
@@ -28,7 +29,6 @@ const FALLBACK_IMAGE =
 const ProductDetailPage = () => {
   const { id } = useParams();
   const navigate = useNavigate();
-  const { addToCart, cartItems } = useCart();
 
   // const [product, setProduct] = useState(null);
   //const [related, setRelated] = useState([]);
@@ -64,13 +64,19 @@ const ProductDetailPage = () => {
   }, [id]);
 */
   }
+
+  const dispatch = useDispatch();
+
+  const cartItems = useSelector((state) => state.cart.cartItems);
+
   const handleAddToCart = () => {
     if (!product) return;
 
-    addToCart(product);
+    dispatch(addToCart(product));
+
     setToast({
       open: true,
-      message: `"${product.product_name}" cart ma add thayु!`,
+      message: `"${product.product_name}" has been added to your cart`,
     });
   };
 

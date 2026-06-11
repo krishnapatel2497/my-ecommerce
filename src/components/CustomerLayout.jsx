@@ -28,7 +28,7 @@ import LogoutIcon from "@mui/icons-material/Logout";
 import MenuRoundedIcon from "@mui/icons-material/MenuRounded";
 import CloseRoundedIcon from "@mui/icons-material/CloseRounded";
 
-import { useCart } from "../context/CartContext";
+import { useSelector } from "react-redux";
 import { useAuth } from "../context/AuthContext";
 
 const BRAND_DARK = "#1a1a2e";
@@ -50,8 +50,12 @@ const NAV_LINKS = [
 const CustomerLayout = () => {
   const navigate = useNavigate();
   const location = useLocation();
-  const { totalItems } = useCart();
   const { currentUser, logout } = useAuth();
+
+  // Redux cart — replaces CartContext
+  const totalItems = useSelector((state) =>
+    state.cart.cartItems.reduce((sum, item) => sum + item.quantity, 0),
+  );
 
   const [anchorEl, setAnchorEl] = useState(null);
   const [drawerOpen, setDrawerOpen] = useState(false);
@@ -557,7 +561,7 @@ const CustomerLayout = () => {
             </Badge>
           </IconButton>
 
-          {/* Avatar + Dropdown — always visible */}
+          {/* Avatar + Dropdown */}
           <Stack
             direction="row"
             spacing={0.4}

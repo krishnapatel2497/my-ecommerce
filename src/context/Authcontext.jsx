@@ -3,20 +3,20 @@ import React, { createContext, useContext, useState } from "react";
 const AuthContext = createContext();
 
 const USERS = [
-  {
-    id: 1,
-    name: "Krishna Patel",
-    email: "krishna1997@gmail.com",
-    password: "Krishna@1997",
-    role: "admin",
-    profileCompleted: true,
-    profile: {
-      phone: "9876543210",
-      city: "Surat",
-      state: "Gujarat",
-      bio: "Store owner and admin.",
-    },
-  },
+  //{
+  //id: 1,
+  // name: "Krishna Patel",
+  //email: "krishna1997@gmail.com",
+  //password: "Krishna@1997",
+  //role: "admin",
+  //profileCompleted: true,
+  //profile: {
+  //phone: "9999999999",
+  //city: "Surat",
+  //state: "Gujarat",
+  //bio: "Store owner and admin.",
+  // },
+  // },
 ];
 
 export const AuthProvider = ({ children }) => {
@@ -54,9 +54,11 @@ export const AuthProvider = ({ children }) => {
     if (exists) return { success: false, error: "Email already registered" };
 
     if (role === "admin") {
-      const adminExists = registeredUsers.some((u) => u.role === "admin");
-      if (adminExists)
-        return { success: false, error: "Admin account already exists" };
+      const adminExists = registeredUsers.find((u) => u.role === "admin");
+
+      if (adminExists && adminExists.profileCompleted) {
+        return { success: false, error: "Admin already exists" };
+      }
     }
 
     // profileCompleted: false — forces profile fill on first login
@@ -67,7 +69,12 @@ export const AuthProvider = ({ children }) => {
       password,
       role,
       profileCompleted: false,
-      profile: null,
+      profile: {
+        phone: "",
+        city: "",
+        state: "",
+        bio: "",
+      },
     };
 
     const updated = [...registeredUsers, newUser];
@@ -94,7 +101,7 @@ export const AuthProvider = ({ children }) => {
         ...u,
         profileCompleted: true,
         profile: {
-          ...u.profile, // old data preserve
+          ...(u.profile || {}), // old data preserve
           ...profileData, // new edited data overwrite only changed fields
         },
       };
@@ -105,8 +112,13 @@ export const AuthProvider = ({ children }) => {
     setRegisteredUsers(updatedUsers);
     localStorage.setItem("registered_users", JSON.stringify(updatedUsers));
 
-    setCurrentUser(updatedUser);
-    localStorage.setItem("auth_user", JSON.stringify(updatedUser));
+    const safeUser = {
+      ...updatedUser,
+      password: undefined,
+    };
+
+    setCurrentUser(safeUser);
+    localStorage.setItem("auth_user", JSON.stringify(safeUser));
   };
 
   return (

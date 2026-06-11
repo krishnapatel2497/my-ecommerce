@@ -1,5 +1,5 @@
 import { BrowserRouter, Navigate, Route, Routes } from "react-router-dom";
-import { CartProvider } from "./context/CartContext";
+
 import { AuthProvider } from "./context/AuthContext";
 import { ProtectedRoute } from "./components/ProtectedRoute";
 
@@ -28,59 +28,57 @@ import Layout from "./components/Layout";
 function App() {
   return (
     <AuthProvider>
-      <CartProvider>
-        <BrowserRouter>
-          <Routes>
-            {/* Public Routes */}
-            <Route path="/login" element={<LoginPage />} />
-            <Route path="/signup" element={<SignupPage />} />
+      <BrowserRouter>
+        <Routes>
+          {/* Public Routes */}
+          <Route path="/login" element={<LoginPage />} />
+          <Route path="/signup" element={<SignupPage />} />
 
-            {/* Default → login */}
-            <Route path="/" element={<Navigate to="/login" replace />} />
+          {/* Default → login */}
+          <Route path="/" element={<Navigate to="/login" replace />} />
 
-            <Route
-              path="/complete-profile"
-              element={
-                <ProtectedRoute>
-                  <CompleteProfilePage />
-                </ProtectedRoute>
-              }
-            />
+          <Route
+            path="/complete-profile"
+            element={
+              <ProtectedRoute>
+                <CompleteProfilePage />
+              </ProtectedRoute>
+            }
+          />
 
-            {/* ── Customer Routes (any logged-in user) ── */}
-            <Route
-              path="/shop"
-              element={
-                <ProtectedRoute>
-                  <CustomerLayout />
-                </ProtectedRoute>
-              }
-            >
-              <Route index element={<ShopPage />} />
-              <Route path=":id" element={<ProductDetailPage />} />
-              <Route path="about" element={<AboutPage />} />
-              <Route path="profile" element={<ProfilePage />} />
-              <Route path="cart" element={<CartPage />} />
-            </Route>
+          {/* ── Customer Routes (any logged-in user) ── */}
+          <Route
+            path="/shop"
+            element={
+              <ProtectedRoute>
+                <CustomerLayout />
+              </ProtectedRoute>
+            }
+          >
+            <Route index element={<ShopPage />} />
+            <Route path=":id" element={<ProductDetailPage />} />
+            <Route path="about" element={<AboutPage />} />
+            <Route path="profile" element={<ProfilePage />} />
+            <Route path="cart" element={<CartPage />} />
+          </Route>
 
-            {/* ── Admin Routes (admin only) ── */}
-            <Route
-              element={
-                <ProtectedRoute requiredRole="admin">
-                  <Layout />
-                </ProtectedRoute>
-              }
-            >
-              <Route path="/products" element={<ProductsPage />} />
-              <Route path="/analytics" element={<AnalyticsPage />} />
-              <Route path="/settings" element={<SettingsPage />} />
-            </Route>
+          {/* ── Admin Routes (admin only) ── */}
+          <Route
+            element={
+              <ProtectedRoute requiredRole="admin">
+                <Layout />
+              </ProtectedRoute>
+            }
+          >
+            <Route path="/products" element={<ProductsPage />} />
+            <Route path="/analytics" element={<AnalyticsPage />} />
+            <Route path="/settings" element={<SettingsPage />} />
+          </Route>
 
-            {/* Fallback */}
-            <Route path="*" element={<Navigate to="/login" replace />} />
-          </Routes>
-        </BrowserRouter>
-      </CartProvider>
+          {/* Fallback */}
+          <Route path="*" element={<Navigate to="/login" replace />} />
+        </Routes>
+      </BrowserRouter>
     </AuthProvider>
   );
 }

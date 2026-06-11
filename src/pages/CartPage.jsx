@@ -1,24 +1,30 @@
-import React, { useState } from "react";
+import React from "react";
 import { Box, Button, IconButton, Stack, Typography } from "@mui/material";
 import AddRoundedIcon from "@mui/icons-material/AddRounded";
 import RemoveRoundedIcon from "@mui/icons-material/RemoveRounded";
 import DeleteRoundedIcon from "@mui/icons-material/DeleteRounded";
 import ShoppingBagOutlinedIcon from "@mui/icons-material/ShoppingBagOutlined";
 import { useNavigate } from "react-router-dom";
-import { useCart } from "../context/CartContext";
+import { useDispatch, useSelector } from "react-redux";
+import {
+  increaseQty,
+  decreaseQty,
+  removeFromCart,
+  clearCart,
+} from "../features/cart/cartSlice";
 
 const CartPage = () => {
   const navigate = useNavigate();
-  const {
-    cartItems,
-    increaseQty,
-    decreaseQty,
-    removeFromCart,
-    clearCart,
-    totalPrice,
-  } = useCart();
+  const dispatch = useDispatch();
+
+  const cartItems = useSelector((state) => state.cart.cartItems);
 
   const totalItems = cartItems.reduce((sum, item) => sum + item.quantity, 0);
+  const totalPrice = cartItems.reduce(
+    (sum, item) => sum + Number(item.product_data?.prize || 0) * item.quantity,
+    0,
+  );
+
   const deliveryCharge = totalPrice > 999 ? 0 : 99;
   const discount = totalPrice > 2000 ? 500 : 0;
   const grandTotal = totalPrice + deliveryCharge - discount;
@@ -52,15 +58,18 @@ const CartPage = () => {
         </Box>
         <Typography
           sx={{
-            fontSize: 22,
+            fontSize: { xs: 20, sm: 22 },
             fontWeight: 700,
             color: "#1a1a2e",
             letterSpacing: -0.5,
+            textAlign: "center",
           }}
         >
           Your cart is empty
         </Typography>
-        <Typography sx={{ color: "#888", fontSize: 14, mb: 2 }}>
+        <Typography
+          sx={{ color: "#888", fontSize: 14, mb: 2, textAlign: "center" }}
+        >
           Looks like you haven't added anything yet.
         </Typography>
         <Button
@@ -87,11 +96,7 @@ const CartPage = () => {
   return (
     <Box
       sx={{
-        p: {
-          xs: 1.5,
-          sm: 2,
-          md: 5,
-        },
+        p: { xs: 1.5, sm: 2, md: 5 },
         maxWidth: 1200,
         mx: "auto",
       }}
@@ -100,10 +105,7 @@ const CartPage = () => {
       <Stack
         direction={{ xs: "column", sm: "row" }}
         spacing={1.5}
-        sx={{
-          mb: 4,
-          alignItems: { xs: "flex-start", sm: "center" },
-        }}
+        sx={{ mb: 4, alignItems: { xs: "flex-start", sm: "center" } }}
       >
         <Typography
           sx={{
@@ -162,10 +164,7 @@ const CartPage = () => {
                 <Stack
                   direction="row"
                   spacing={2}
-                  sx={{
-                    alignItems: "center",
-                    width: "100%",
-                  }}
+                  sx={{ alignItems: "center", width: "100%" }}
                 >
                   <Box
                     sx={{
@@ -189,7 +188,7 @@ const CartPage = () => {
                     />
                   </Box>
 
-                  <Box>
+                  <Box sx={{ minWidth: 0, flex: 1 }}>
                     <Typography
                       sx={{
                         fontWeight: 700,
@@ -205,12 +204,13 @@ const CartPage = () => {
                     <Typography
                       sx={{ fontSize: 16, fontWeight: 800, color: "#1a1a2e" }}
                     >
-                      ₹{item.product_data?.prize?.toLocaleString("en-IN")}
+                      ₹
+                      {Number(item.product_data?.prize).toLocaleString("en-IN")}
                     </Typography>
                     <Typography sx={{ fontSize: 12, color: "#aaa", mt: 0.3 }}>
                       ₹
                       {(
-                        item.product_data?.prize * item.quantity
+                        Number(item.product_data?.prize) * item.quantity
                       ).toLocaleString("en-IN")}{" "}
                       total
                     </Typography>
@@ -224,11 +224,12 @@ const CartPage = () => {
                   sx={{
                     alignItems: "center",
                     alignSelf: { xs: "flex-end", sm: "center" },
+                    flexShrink: 0,
                   }}
                 >
                   <IconButton
                     size="small"
-                    onClick={() => decreaseQty(item._id)}
+                    onClick={() => dispatch(decreaseQty(item._id))}
                     sx={{
                       bgcolor: "#f4f1eb",
                       "&:hover": { bgcolor: "#ece9e1" },
@@ -253,7 +254,7 @@ const CartPage = () => {
 
                   <IconButton
                     size="small"
-                    onClick={() => increaseQty(item._id)}
+                    onClick={() => dispatch(increaseQty(item._id))}
                     sx={{
                       bgcolor: "#1a1a2e",
                       color: "#e8b84b",
@@ -267,7 +268,7 @@ const CartPage = () => {
 
                   <IconButton
                     size="small"
-                    onClick={() => removeFromCart(item._id)}
+                    onClick={() => dispatch(removeFromCart(item._id))}
                     sx={{
                       ml: 1,
                       color: "#e74c3c",
@@ -288,11 +289,7 @@ const CartPage = () => {
         {/* Order Summary */}
         <Box
           sx={{
-            width: {
-              xs: "100%",
-              sm: "100%",
-              md: 320,
-            },
+            width: { xs: "100%", md: 320 },
             flexShrink: 0,
             bgcolor: "#fff",
             borderRadius: 3,
@@ -413,7 +410,7 @@ const CartPage = () => {
               fullWidth
               variant="outlined"
               color="error"
-              onClick={clearCart}
+              onClick={() => dispatch(clearCart())}
               sx={{
                 mt: 1.2,
                 fontWeight: 600,

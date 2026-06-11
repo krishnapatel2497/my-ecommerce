@@ -1,394 +1,704 @@
 import React, { useState } from "react";
 import {
-  Alert,
+  Avatar,
   Box,
   Button,
+  Card,
+  Chip,
+  Divider,
+  IconButton,
   InputAdornment,
-  Skeleton,
-  Snackbar,
   Stack,
   TextField,
   Typography,
 } from "@mui/material";
-import AddRoundedIcon from "@mui/icons-material/AddRounded";
-import SearchRoundedIcon from "@mui/icons-material/SearchRounded";
-import AutoAwesomeRoundedIcon from "@mui/icons-material/AutoAwesomeRounded";
-import GridViewRoundedIcon from "@mui/icons-material/GridViewRounded";
-import StarRoundedIcon from "@mui/icons-material/StarRounded";
+import EmojiEventsRoundedIcon from "@mui/icons-material/EmojiEventsRounded";
+import AdminPanelSettingsRoundedIcon from "@mui/icons-material/AdminPanelSettingsRounded";
+import EmailOutlinedIcon from "@mui/icons-material/EmailOutlined";
+import BadgeOutlinedIcon from "@mui/icons-material/BadgeOutlined";
+import CalendarTodayOutlinedIcon from "@mui/icons-material/CalendarTodayOutlined";
+import LocalPhoneOutlinedIcon from "@mui/icons-material/LocalPhoneOutlined";
+import LocationCityOutlinedIcon from "@mui/icons-material/LocationCityOutlined";
+import MapOutlinedIcon from "@mui/icons-material/MapOutlined";
+import NotesRoundedIcon from "@mui/icons-material/NotesRounded";
+import EditRoundedIcon from "@mui/icons-material/EditRounded";
+import CloseRoundedIcon from "@mui/icons-material/CloseRounded";
+import SaveRoundedIcon from "@mui/icons-material/SaveRounded";
+import ShoppingBagOutlinedIcon from "@mui/icons-material/ShoppingBagOutlined";
+import { useAuth } from "../context/AuthContext";
 
-import ProductList from "../components/ProductList";
-import ProductFormDialog from "../components/ProductFormDialog";
-import {
-  createProduct,
-  deleteProduct,
-  updateProduct,
-} from "../service/productApi";
-import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { useProducts } from "../hooks/useProducts";
+const BRAND_DARK = "#1a1a2e";
+const BRAND_GOLD = "#e8b84b";
 
-const FILTERS = [
-  {
-    label: "All",
-    key: "all",
-    icon: <GridViewRoundedIcon sx={{ fontSize: 15 }} />,
-  },
-  {
-    label: "New Arrivals",
-    key: "new",
-    icon: <AutoAwesomeRoundedIcon sx={{ fontSize: 15 }} />,
-  },
-  {
-    label: "Top Rated",
-    key: "top",
-    icon: <StarRoundedIcon sx={{ fontSize: 15 }} />,
-  },
-];
-
-const StatCard = ({ label, value, gold }) => (
-  <Box>
-    <Typography
+// Reusable read-only field row
+const InfoRow = ({ icon, label, value }) => (
+  <Box
+    sx={{
+      bgcolor: "#faf9f6",
+      border: "1px solid #ece9e1",
+      borderRadius: 2.5,
+      px: 2,
+      py: 1.5,
+      display: "flex",
+      alignItems: "center",
+      gap: 2,
+    }}
+  >
+    <Box
       sx={{
-        fontSize: { xs: 9, sm: 10 },
-        color: "#6a7a9b",
-        textTransform: "uppercase",
-        letterSpacing: "1px",
-        mb: 0.3,
+        width: 34,
+        height: 34,
+        borderRadius: 2,
+        bgcolor: "rgba(232,184,75,0.12)",
+        color: "#854f0b",
+        display: "flex",
+        alignItems: "center",
+        justifyContent: "center",
+        flexShrink: 0,
       }}
     >
-      {label}
-    </Typography>
-    <Typography
-      sx={{
-        fontSize: { xs: 22, sm: 26, md: 28 },
-        fontWeight: 700,
-        color: gold ? "#e8b84b" : "#fff",
-        fontFamily: "'Playfair Display', serif",
-        lineHeight: 1.2,
-      }}
-    >
-      {value}
-    </Typography>
+      {icon}
+    </Box>
+    <Box sx={{ minWidth: 0 }}>
+      <Typography
+        sx={{
+          fontSize: 10,
+          fontWeight: 700,
+          letterSpacing: "0.8px",
+          textTransform: "uppercase",
+          color: "#bbb",
+          mb: 0.2,
+        }}
+      >
+        {label}
+      </Typography>
+      <Typography
+        sx={{
+          fontSize: 14,
+          fontWeight: 600,
+          color: BRAND_DARK,
+          overflow: "hidden",
+          textOverflow: "ellipsis",
+          whiteSpace: "nowrap",
+        }}
+      >
+        {value || "—"}
+      </Typography>
+    </Box>
   </Box>
 );
 
-const ProductsPage = () => {
-  const [search, setSearch] = useState("");
-  const [activeFilter, setActiveFilter] = useState("all");
-  const [dialogOpen, setDialogOpen] = useState(false);
-  const [dialogMode, setDialogMode] = useState("add");
-  const [selectedProduct, setSelectedProduct] = useState(null);
-  const [toast, setToast] = useState({
-    open: false,
-    message: "",
-    severity: "success",
-  });
+// Edit-mode text field style
+const editInputSx = {
+  "& .MuiOutlinedInput-root": {
+    borderRadius: 2,
+    fontSize: 14,
+    "& fieldset": { borderColor: "#ece9e1" },
+    "&:hover fieldset": { borderColor: BRAND_GOLD },
+    "&.Mui-focused fieldset": { borderColor: BRAND_GOLD },
+  },
+  "& .MuiInputLabel-root.Mui-focused": { color: "#854f0b" },
+  "& .MuiFormHelperText-root": { color: "#e53935" },
+};
 
-  const showToast = (message, severity = "success") =>
-    setToast({ open: true, message, severity });
+const ProfilePage = () => {
+  const { currentUser, updateProfile } = useAuth();
+  const [editMode, setEditMode] = useState(false);
+  const [saving, setSaving] = useState(false);
 
-  const { data, isLoading, error } = useProducts();
-  const products = data?.products || [];
-  const queryClient = useQueryClient();
+  // Edit form state — pre-filled from saved profile
+  const [phone, setPhone] = useState(currentUser?.profile?.phone || "");
+  const [city, setCity] = useState(currentUser?.profile?.city || "");
+  const [state, setState] = useState(currentUser?.profile?.state || "");
+  const [bio, setBio] = useState(currentUser?.profile?.bio || "");
+  const [errors, setErrors] = useState({});
 
-  const createMutation = useMutation({
-    mutationFn: createProduct,
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["products"] });
-      showToast("Product Added!");
-    },
-  });
+  const isAdmin = currentUser?.role === "admin";
 
-  const updateMutation = useMutation({
-    mutationFn: updateProduct,
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["products"] });
-      showToast("Product updated!");
-    },
-  });
+  const initials =
+    currentUser?.name
+      ?.split(" ")
+      .map((n) => n[0])
+      .join("")
+      .toUpperCase()
+      .slice(0, 2) || "?";
 
-  const deleteMutation = useMutation({
-    mutationFn: deleteProduct,
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["products"] });
-      showToast("Product deleted!");
-    },
-  });
+  const memberSince = currentUser?.id
+    ? new Date(currentUser.id).toLocaleDateString("en-IN", {
+        month: "long",
+        year: "numeric",
+      })
+    : "—";
 
-  const handleOpenAdd = () => {
-    setDialogMode("add");
-    setSelectedProduct(null);
-    setDialogOpen(true);
+  const location =
+    currentUser?.profile?.city && currentUser?.profile?.state
+      ? `${currentUser.profile.city}, ${currentUser.profile.state}`
+      : "—";
+
+  const validate = () => {
+    const e = {};
+    if (!phone.trim()) e.phone = "Phone number is required";
+    else if (!/^[6-9]\d{9}$/.test(phone.trim()))
+      e.phone = "Enter a valid 10-digit Indian mobile number";
+    if (!city.trim()) e.city = "City is required";
+    if (!state.trim()) e.state = "State is required";
+    return e;
   };
 
-  const handleEdit = (product) => {
-    setDialogMode("edit");
-    setSelectedProduct(product);
-    setDialogOpen(true);
+  const handleSave = async () => {
+    const e = validate();
+    setErrors(e);
+    if (Object.keys(e).length > 0) return;
+    setSaving(true);
+    await new Promise((r) => setTimeout(r, 500));
+    updateProfile({
+      phone: phone.trim(),
+      city: city.trim(),
+      state: state.trim(),
+      bio: bio.trim(),
+    });
+    setSaving(false);
+    setEditMode(false);
   };
 
-  const handleSubmit = async (formData) => {
-    const base = dialogMode === "edit" ? selectedProduct : {};
-    const cleanData = {
-      product_id: formData._id,
-      product_name: formData.product_name || base.product_name,
-      product_image: formData.product_image || base.product_image,
-      product_data: {
-        prize:
-          Number(formData.product_data?.prize ?? base.product_data?.prize) || 0,
-        descrption:
-          formData.product_data?.descrption ??
-          base.product_data?.descrption ??
-          "",
-        rating:
-          Number(formData.product_data?.rating ?? base.product_data?.rating) ||
-          0,
-        is_new:
-          formData.product_data?.is_new ?? base.product_data?.is_new ?? false,
-      },
-    };
-
-    try {
-      if (dialogMode === "edit") {
-        updateMutation.mutate(cleanData);
-      } else {
-        createMutation.mutate(cleanData);
-      }
-      setDialogOpen(false);
-    } catch {
-      showToast("Network error. Try again.", "error");
-    }
+  const handleCancelEdit = () => {
+    // Reset to saved values
+    setPhone(currentUser?.profile?.phone || "");
+    setCity(currentUser?.profile?.city || "");
+    setState(currentUser?.profile?.state || "");
+    setBio(currentUser?.profile?.bio || "");
+    setErrors({});
+    setEditMode(false);
   };
-
-  const handleDelete = (id) => deleteMutation.mutate(id);
-
-  if (error) return <Alert severity="error">Failed to load products.</Alert>;
-
-  let filtered = products;
-  if (activeFilter === "new")
-    filtered = products.filter((p) => p.product_data?.is_new);
-  if (activeFilter === "top")
-    filtered = products.filter((p) => Number(p.product_data?.rating) >= 4.5);
-  if (search)
-    filtered = filtered.filter((p) =>
-      p.product_name?.toLowerCase().includes(search.toLowerCase()),
-    );
 
   return (
-    <Box sx={{ p: { xs: 0, sm: 1, md: 0 } }}>
-      {/* Stats Bar */}
+    <Box sx={{ bgcolor: "#F4F2EE", minHeight: "100vh" }}>
+      {/* Hero Banner */}
       <Box
         sx={{
-          display: "grid",
-          gridTemplateColumns: { xs: "repeat(3, 1fr)", sm: "repeat(3, auto)" },
-          gap: { xs: 1.5, sm: 2 },
-          mb: 3,
-          bgcolor: "#1a1a2e",
-          borderRadius: 3,
-          px: { xs: 2, sm: 3 },
-          py: { xs: 2, sm: 3 },
+          bgcolor: BRAND_DARK,
+          textAlign: "center",
+          py: { xs: 5, md: 7 },
+          px: 2,
+          position: "relative",
+          overflow: "hidden",
         }}
       >
-        {[
-          { label: "Total Products", value: products.length, gold: false },
-          {
-            label: "New Arrivals",
-            value: products.filter((p) => p.product_data?.is_new).length,
-            gold: true,
-          },
-          {
-            label: "Top Rated (≥4.5)",
-            value: products.filter((p) => Number(p.product_data?.rating) >= 4.5)
-              .length,
-            gold: false,
-          },
-        ].map((stat, i) => (
-          <Box
-            key={stat.label}
-            sx={{
-              borderLeft: i > 0 ? "1px solid #2a2a3e" : "none",
-              pl: i > 0 ? { xs: 1.5, sm: 2 } : 0,
-            }}
-          >
-            <StatCard {...stat} />
-          </Box>
-        ))}
-      </Box>
-
-      {/* Toolbar */}
-      <Box
-        sx={{
-          display: "flex",
-          flexDirection: { xs: "column", sm: "row" },
-          alignItems: { xs: "stretch", sm: "center" },
-          justifyContent: "space-between",
-          gap: 1.5,
-          mb: 2,
-        }}
-      >
-        {/* Filter chips */}
-        <Stack direction="row" spacing={1} sx={{ flexWrap: "wrap" }}>
-          {FILTERS.map((f) => (
-            <Box
-              key={f.key}
-              onClick={() => setActiveFilter(f.key)}
-              sx={{
-                display: "flex",
-                alignItems: "center",
-                gap: 0.6,
-                px: { xs: 1.2, sm: 1.5 },
-                py: 0.7,
-                borderRadius: 5,
-                cursor: "pointer",
-                fontSize: { xs: 11, sm: 12 },
-                fontWeight: 600,
-                border: "1.5px solid",
-                borderColor: activeFilter === f.key ? "#1a1a2e" : "#e0ddd8",
-                bgcolor: activeFilter === f.key ? "#1a1a2e" : "#fff",
-                color: activeFilter === f.key ? "#e8b84b" : "#5a5a6a",
-                transition: "all 0.15s",
-                userSelect: "none",
-                "&:hover": { borderColor: "#1a1a2e" },
-              }}
-            >
-              {f.icon}
-              {f.label}
-            </Box>
-          ))}
-        </Stack>
-
-        {/* Search + Add */}
-        <Stack
-          direction="row"
-          spacing={1}
-          sx={{ width: { xs: "100%", sm: "auto" }, flexShrink: 0 }}
-        >
-          <TextField
-            size="small"
-            placeholder="Search products..."
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            sx={{
-              flex: { xs: 1, sm: "unset" },
-              width: { xs: "auto", sm: 200, md: 220 },
-              bgcolor: "#fff",
-              "& .MuiOutlinedInput-root": {
-                borderRadius: 2,
-                "& fieldset": { borderColor: "#e0ddd8", borderWidth: "1.5px" },
-                "&:hover fieldset": { borderColor: "#1a1a2e" },
-                "&.Mui-focused fieldset": { borderColor: "#1a1a2e" },
-              },
-            }}
-            slotProps={{
-              input: {
-                startAdornment: (
-                  <InputAdornment position="start">
-                    <SearchRoundedIcon
-                      sx={{ fontSize: 18, color: "#b0aaa0" }}
-                    />
-                  </InputAdornment>
-                ),
-              },
-            }}
-          />
-          <Button
-            variant="contained"
-            startIcon={<AddRoundedIcon />}
-            onClick={handleOpenAdd}
-            sx={{
-              height: 40,
-              px: { xs: 1.8, sm: 2.5 },
-              borderRadius: 2,
-              textTransform: "none",
-              fontWeight: 600,
-              fontSize: { xs: "0.8rem", sm: "0.85rem" },
-              bgcolor: "#1a1a2e",
-              color: "#e8b84b",
-              whiteSpace: "nowrap",
-              flexShrink: 0,
-              "&:hover": { bgcolor: "#2a2a4e" },
-            }}
-          >
-            <Box
-              component="span"
-              sx={{ display: { xs: "none", sm: "inline" } }}
-            >
-              Add Product
-            </Box>
-            <Box
-              component="span"
-              sx={{ display: { xs: "inline", sm: "none" } }}
-            >
-              Add
-            </Box>
-          </Button>
-        </Stack>
-      </Box>
-
-      {/* Subtitle */}
-      <Typography sx={{ fontSize: 13, color: "#9a9a9a", mb: 2 }}>
-        {filtered.length} item{filtered.length !== 1 ? "s" : ""}
-        {search ? ` · matching "${search}"` : ""}
-      </Typography>
-
-      {/* Grid */}
-      {isLoading ? (
         <Box
           sx={{
-            display: "grid",
-            gridTemplateColumns: {
-              xs: "1fr",
-              sm: "1fr 1fr",
-              md: "repeat(3, 1fr)",
-              lg: "repeat(4, 1fr)",
-            },
-            gap: { xs: 2, md: 2.5 },
+            position: "absolute",
+            width: 240,
+            height: 240,
+            borderRadius: "50%",
+            border: "1px solid rgba(232,184,75,0.07)",
+            top: -90,
+            right: -60,
+          }}
+        />
+        <Box
+          sx={{
+            position: "absolute",
+            width: 150,
+            height: 150,
+            borderRadius: "50%",
+            bgcolor: "rgba(232,184,75,0.04)",
+            bottom: -55,
+            left: -30,
+          }}
+        />
+
+        <Avatar
+          sx={{
+            width: { xs: 76, md: 94 },
+            height: { xs: 76, md: 94 },
+            mx: "auto",
+            mb: 2,
+            bgcolor: BRAND_GOLD,
+            color: BRAND_DARK,
+            fontSize: { xs: 24, md: 30 },
+            fontWeight: 800,
+            border: "3px solid rgba(255,255,255,0.12)",
+            boxShadow: "0 0 0 6px rgba(232,184,75,0.12)",
           }}
         >
-          {[...Array(8)].map((_, i) => (
-            <Box key={i}>
-              <Skeleton
-                variant="rectangular"
-                height={200}
-                sx={{ borderRadius: 3 }}
-              />
-              <Skeleton height={28} sx={{ mt: 1 }} />
-              <Skeleton height={20} width="60%" />
-            </Box>
-          ))}
-        </Box>
-      ) : (
-        <ProductList
-          products={filtered}
-          onEdit={handleEdit}
-          onDelete={handleDelete}
-        />
-      )}
+          {initials}
+        </Avatar>
 
-      <ProductFormDialog
-        open={dialogOpen}
-        mode={dialogMode}
-        product={selectedProduct}
-        onSubmit={handleSubmit}
-        onClose={() => setDialogOpen(false)}
-      />
-
-      <Snackbar
-        open={toast.open}
-        autoHideDuration={3500}
-        onClose={() => setToast((t) => ({ ...t, open: false }))}
-        anchorOrigin={{ vertical: "bottom", horizontal: "center" }}
-      >
-        <Alert
-          severity={toast.severity}
-          variant="filled"
-          onClose={() => setToast((t) => ({ ...t, open: false }))}
-          sx={{ borderRadius: 2 }}
+        <Typography
+          sx={{
+            fontSize: { xs: 20, md: 26 },
+            fontWeight: 800,
+            color: "#fff",
+            mb: 0.5,
+          }}
         >
-          {toast.message}
-        </Alert>
-      </Snackbar>
+          {currentUser?.name}
+        </Typography>
+        <Typography
+          sx={{ fontSize: 13, color: "rgba(255,255,255,0.4)", mb: 2 }}
+        >
+          {currentUser?.email}
+        </Typography>
+
+        <Chip
+          icon={
+            isAdmin ? (
+              <AdminPanelSettingsRoundedIcon
+                sx={{
+                  fontSize: "14px !important",
+                  color: `${BRAND_GOLD} !important`,
+                }}
+              />
+            ) : (
+              <EmojiEventsRoundedIcon
+                sx={{
+                  fontSize: "14px !important",
+                  color: `${BRAND_GOLD} !important`,
+                }}
+              />
+            )
+          }
+          label={isAdmin ? "Admin" : "Customer"}
+          size="small"
+          sx={{
+            bgcolor: "rgba(232,184,75,0.15)",
+            border: "0.5px solid rgba(232,184,75,0.3)",
+            color: BRAND_GOLD,
+            fontWeight: 700,
+            fontSize: 12,
+            borderRadius: "20px",
+            px: 0.5,
+          }}
+        />
+      </Box>
+
+      {/* Content */}
+      <Box
+        sx={{
+          px: { xs: 2, sm: 3, md: 5 },
+          py: { xs: 3, md: 4 },
+          maxWidth: 700,
+          mx: "auto",
+        }}
+      >
+        {/* ── VIEW MODE ── */}
+        {!editMode && (
+          <>
+            {/* Account Info (read-only — from signup) */}
+            <Card
+              sx={{
+                borderRadius: 3,
+                p: { xs: 2.5, md: 3 },
+                border: "1px solid #ece9e1",
+                boxShadow: "none",
+                mb: 2.5,
+              }}
+            >
+              <Typography
+                sx={{ fontSize: 15, fontWeight: 700, color: BRAND_DARK, mb: 2 }}
+              >
+                Account Information
+              </Typography>
+              <Stack spacing={1.5}>
+                <InfoRow
+                  icon={<BadgeOutlinedIcon sx={{ fontSize: 16 }} />}
+                  label="Full Name"
+                  value={currentUser?.name}
+                />
+                <InfoRow
+                  icon={<EmailOutlinedIcon sx={{ fontSize: 16 }} />}
+                  label="Email Address"
+                  value={currentUser?.email}
+                />
+                <InfoRow
+                  icon={
+                    isAdmin ? (
+                      <AdminPanelSettingsRoundedIcon sx={{ fontSize: 16 }} />
+                    ) : (
+                      <ShoppingBagOutlinedIcon sx={{ fontSize: 16 }} />
+                    )
+                  }
+                  label="Account Role"
+                  value={
+                    currentUser?.role
+                      ? currentUser.role.charAt(0).toUpperCase() +
+                        currentUser.role.slice(1)
+                      : "—"
+                  }
+                />
+                <InfoRow
+                  icon={<CalendarTodayOutlinedIcon sx={{ fontSize: 16 }} />}
+                  label="Member Since"
+                  value={memberSince}
+                />
+              </Stack>
+            </Card>
+
+            {/* Profile Info (editable) */}
+            <Card
+              sx={{
+                borderRadius: 3,
+                p: { xs: 2.5, md: 3 },
+                border: "1px solid #ece9e1",
+                boxShadow: "none",
+                mb: 2.5,
+              }}
+            >
+              <Stack
+                direction={{ xs: "column", sm: "row" }}
+                spacing={{ xs: 1.5, sm: 0 }}
+                sx={{
+                  justifyContent: "space-between",
+                  alignItems: { xs: "stretch", sm: "center" },
+                  mb: 2,
+                }}
+              >
+                <Typography
+                  sx={{
+                    fontSize: { xs: 14, sm: 15 },
+                    fontWeight: 700,
+                    color: BRAND_DARK,
+                  }}
+                >
+                  Profile Details
+                </Typography>
+
+                <Button
+                  startIcon={<EditRoundedIcon sx={{ fontSize: 15 }} />}
+                  onClick={() => setEditMode(true)}
+                  size="small"
+                  sx={{
+                    alignSelf: { xs: "flex-start", sm: "auto" },
+                    textTransform: "none",
+                    fontWeight: 700,
+                    fontSize: { xs: 12, sm: 13 },
+                    color: "#854f0b",
+                    bgcolor: "rgba(232,184,75,0.1)",
+                    borderRadius: 2,
+                    px: 1.8,
+                    minWidth: { xs: 120, sm: "auto" },
+                    "&:hover": {
+                      bgcolor: "rgba(232,184,75,0.2)",
+                    },
+                  }}
+                >
+                  Edit
+                </Button>
+              </Stack>
+              <Stack spacing={1.5}>
+                <InfoRow
+                  icon={<LocalPhoneOutlinedIcon sx={{ fontSize: 16 }} />}
+                  label="Phone Number"
+                  value={currentUser?.profile?.phone}
+                />
+                <InfoRow
+                  icon={<LocationCityOutlinedIcon sx={{ fontSize: 16 }} />}
+                  label="Location"
+                  value={location}
+                />
+                {currentUser?.profile?.bio && (
+                  <Box
+                    sx={{
+                      bgcolor: "#faf9f6",
+                      border: "1px solid #ece9e1",
+                      borderRadius: 2.5,
+                      px: 2,
+                      py: 1.5,
+                    }}
+                  >
+                    <Typography
+                      sx={{
+                        fontSize: 10,
+                        fontWeight: 700,
+                        letterSpacing: "0.8px",
+                        textTransform: "uppercase",
+                        color: "#bbb",
+                        mb: 0.5,
+                      }}
+                    >
+                      Bio
+                    </Typography>
+                    <Typography
+                      sx={{ fontSize: 14, color: BRAND_DARK, lineHeight: 1.7 }}
+                    >
+                      {currentUser.profile.bio}
+                    </Typography>
+                  </Box>
+                )}
+              </Stack>
+            </Card>
+
+            {/* Role Banner */}
+            <Card
+              sx={{
+                bgcolor: BRAND_DARK,
+                borderRadius: 3,
+                p: { xs: 2.5, md: 3 },
+                boxShadow: "none",
+              }}
+            >
+              <Stack direction="row" spacing={1.5} alignItems="center" mb={1}>
+                {isAdmin ? (
+                  <AdminPanelSettingsRoundedIcon
+                    sx={{ fontSize: 22, color: BRAND_GOLD }}
+                  />
+                ) : (
+                  <EmojiEventsRoundedIcon
+                    sx={{ fontSize: 22, color: BRAND_GOLD }}
+                  />
+                )}
+                <Typography
+                  sx={{ fontSize: 15, fontWeight: 700, color: BRAND_GOLD }}
+                >
+                  {isAdmin ? "Admin Account" : "Customer Account"}
+                </Typography>
+              </Stack>
+              <Typography
+                sx={{
+                  fontSize: 13,
+                  color: "rgba(255,255,255,0.45)",
+                  lineHeight: 1.8,
+                }}
+              >
+                {isAdmin
+                  ? "You have full access to manage products, view analytics, and configure store settings."
+                  : "You can browse the store, add items to your wishlist, and place orders seamlessly."}
+              </Typography>
+            </Card>
+          </>
+        )}
+
+        {/* ── EDIT MODE ── */}
+        {editMode && (
+          <Card
+            sx={{
+              borderRadius: 3,
+              p: { xs: 2.5, md: 3 },
+              border: "1px solid #ece9e1",
+              boxShadow: "none",
+            }}
+          >
+            <Stack
+              direction="row"
+              sx={{ alignItems: "center", justifyContent: "space-between" }}
+              mb={0.5}
+            >
+              <Typography
+                sx={{ fontSize: 15, fontWeight: 700, color: BRAND_DARK }}
+              >
+                Edit Profile Details
+              </Typography>
+              <IconButton
+                onClick={handleCancelEdit}
+                size="small"
+                sx={{
+                  color: "#aaa",
+                  "&:hover": { color: "#c0392b", bgcolor: "#fff5f5" },
+                  borderRadius: 1.5,
+                }}
+              >
+                <CloseRoundedIcon sx={{ fontSize: 18 }} />
+              </IconButton>
+            </Stack>
+
+            <Typography sx={{ fontSize: 12, color: "#bbb", mb: 3 }}>
+              Name and email cannot be changed. Update your contact and location
+              info below.
+            </Typography>
+
+            {/* Read-only name + email summary */}
+            <Box
+              sx={{
+                bgcolor: "#faf9f6",
+                border: "1px solid #ece9e1",
+                borderRadius: 2,
+                px: 2,
+                py: 1.5,
+                mb: 3,
+                display: "flex",
+                alignItems: "center",
+                gap: 1.5,
+              }}
+            >
+              <Avatar
+                sx={{
+                  width: 36,
+                  height: 36,
+                  bgcolor: BRAND_DARK,
+                  color: BRAND_GOLD,
+                  fontSize: 13,
+                  fontWeight: 700,
+                }}
+              >
+                {initials}
+              </Avatar>
+              <Box>
+                <Typography
+                  sx={{ fontSize: 14, fontWeight: 700, color: BRAND_DARK }}
+                >
+                  {currentUser?.name}
+                </Typography>
+                <Typography sx={{ fontSize: 12, color: "#aaa" }}>
+                  {currentUser?.email}
+                </Typography>
+              </Box>
+            </Box>
+
+            <Divider sx={{ mb: 3, borderColor: "#f0ede6" }} />
+
+            <Stack spacing={2.2}>
+              <TextField
+                label="Phone Number"
+                fullWidth
+                value={phone}
+                onChange={(e) => {
+                  setPhone(e.target.value);
+                  setErrors((p) => ({ ...p, phone: "" }));
+                }}
+                error={!!errors.phone}
+                helperText={errors.phone}
+                placeholder="10-digit mobile number"
+                sx={editInputSx}
+                slotProps={{
+                  inputLabel: { shrink: true },
+                  htmlInput: {
+                    maxLength: 10,
+                  },
+                  input: {
+                    startAdornment: (
+                      <InputAdornment position="start">
+                        <LocalPhoneOutlinedIcon
+                          sx={{ fontSize: 17, color: "#bbb" }}
+                        />
+                      </InputAdornment>
+                    ),
+                  },
+                }}
+              />
+
+              <Stack direction={{ xs: "column", sm: "row" }} spacing={2}>
+                <TextField
+                  label="City"
+                  fullWidth
+                  value={city}
+                  onChange={(e) => {
+                    setCity(e.target.value);
+                    setErrors((p) => ({ ...p, city: "" }));
+                  }}
+                  error={!!errors.city}
+                  helperText={errors.city}
+                  placeholder="e.g. Surat"
+                  sx={editInputSx}
+                  slotProps={{
+                    inputLabel: { shrink: true },
+                    input: {
+                      startAdornment: (
+                        <InputAdornment position="start">
+                          <LocationCityOutlinedIcon
+                            sx={{ fontSize: 17, color: "#bbb" }}
+                          />
+                        </InputAdornment>
+                      ),
+                    },
+                  }}
+                />
+                <TextField
+                  label="State"
+                  fullWidth
+                  value={state}
+                  onChange={(e) => {
+                    setState(e.target.value);
+                    setErrors((p) => ({ ...p, state: "" }));
+                  }}
+                  error={!!errors.state}
+                  helperText={errors.state}
+                  placeholder="e.g. Gujarat"
+                  sx={editInputSx}
+                  slotProps={{
+                    inputLabel: { shrink: true },
+                    input: {
+                      startAdornment: (
+                        <InputAdornment position="start">
+                          <MapOutlinedIcon
+                            sx={{ fontSize: 17, color: "#bbb" }}
+                          />
+                        </InputAdornment>
+                      ),
+                    },
+                  }}
+                />
+              </Stack>
+
+              <TextField
+                label="Short Bio (optional)"
+                fullWidth
+                multiline
+                rows={3}
+                value={bio}
+                onChange={(e) => setBio(e.target.value)}
+                placeholder="Tell us a little about yourself..."
+                sx={editInputSx}
+                slotProps={{
+                  inputLabel: { shrink: true },
+                  input: {
+                    startAdornment: (
+                      <InputAdornment
+                        position="start"
+                        sx={{ alignSelf: "flex-start", mt: 1.4 }}
+                      >
+                        <NotesRoundedIcon
+                          sx={{ fontSize: 17, color: "#bbb" }}
+                        />
+                      </InputAdornment>
+                    ),
+                  },
+                }}
+              />
+
+              <Stack direction="row" spacing={1.5} justifyContent="flex-end">
+                <Button
+                  onClick={handleCancelEdit}
+                  sx={{
+                    textTransform: "none",
+                    fontWeight: 600,
+                    fontSize: 14,
+                    color: "#888",
+                    borderRadius: 2,
+                    px: 2.5,
+                    "&:hover": { bgcolor: "#f5f5f5" },
+                  }}
+                >
+                  Cancel
+                </Button>
+                <Button
+                  onClick={handleSave}
+                  disabled={saving}
+                  startIcon={<SaveRoundedIcon sx={{ fontSize: 16 }} />}
+                  variant="contained"
+                  sx={{
+                    textTransform: "none",
+                    fontWeight: 700,
+                    fontSize: 14,
+                    bgcolor: BRAND_DARK,
+                    color: BRAND_GOLD,
+                    borderRadius: 2,
+                    px: 3,
+                    "&:hover": { bgcolor: "#2a2a45" },
+                    "&.Mui-disabled": {
+                      bgcolor: "rgba(0,0,0,0.1)",
+                      color: "rgba(0,0,0,0.3)",
+                    },
+                  }}
+                >
+                  {saving ? "Saving..." : "Save Changes"}
+                </Button>
+              </Stack>
+            </Stack>
+          </Card>
+        )}
+      </Box>
     </Box>
   );
 };
 
-export default ProductsPage;
+export default ProfilePage;
